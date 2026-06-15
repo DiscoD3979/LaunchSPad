@@ -26,5 +26,11 @@ Thumbs.db
 # Config (auto-generated)
 launchpad.ini
 
+# Build outputs
+dist/
+build/
+*.spec
+version.txt
+
 # Temp
 create_icon.py
