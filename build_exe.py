@@ -21,6 +21,30 @@ VERSION_FILE = PROJECT_DIR / "version.txt"
 DIST_DIR = PROJECT_DIR / "dist"
 BUILD_DIR = PROJECT_DIR / "build"
 
+os.system("pip install -r requirements.txt")
+
+def discover_hidden_imports(script: Path) -> list[str]:
+    import ast
+
+    tree = ast.parse(script.read_text(encoding="utf-8"), filename=str(script))
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                modules.add(alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            modules.add(node.module)
+
+    stdlib = getattr(sys, "stdlib_module_names", set())
+    result = []
+    for mod in sorted(modules):
+        top = mod.split(".")[0]
+        if top in stdlib or top == "__future__":
+            continue
+        result.append(mod)
+    return result
+
+
 def read_version() -> str:
     """Extract version from version.txt."""
     if not VERSION_FILE.exists():
@@ -88,11 +112,13 @@ def build() -> None:
         f"--specpath={PROJECT_DIR}",
     ]
 
-    # Add version info if file exists
     if VERSION_FILE.exists():
         cmd.append(f"--version-file={VERSION_FILE}")
 
-    # Add data files
+    for mod in discover_hidden_imports(MAIN_SCRIPT):
+        cmd.append(f"--hidden-import={mod}")
+        print(f"Hidden import: {mod}")
+
     cmd.append(f"--add-data={ICON_PATH};.")
     cmd.append(str(MAIN_SCRIPT))
 
